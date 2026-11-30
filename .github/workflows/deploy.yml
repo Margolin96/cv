@@ -9,18 +9,6 @@ jobs:
   deploy:
     runs-on: ubuntu-latest
     steps:
-      - name: Test Tailscale API directly
-        env:
-          CLIENT_ID: ${{ secrets.TS_OAUTH_CLIENT_ID }}
-          CLIENT_SECRET: ${{ secrets.TS_OAUTH_SECRET }}
-        run: |
-          TOKEN=$(curl -s -d "client_id=$CLIENT_ID" -d "client_secret=$CLIENT_SECRET" "https://api.tailscale.com/api/v2/oauth/token" | jq -r .access_token)
-          echo "Token received: ${#TOKEN} chars"
-          curl -i -X POST "https://api.tailscale.com/api/v2/tailnet/-/keys" \
-            -H "Authorization: Bearer $TOKEN" \
-            -H "Content-Type: application/json" \
-            -d '{"capabilities":{"devices":{"create":{"reusable":false,"ephemeral":true,"preauthorized":true,"tags":["tag:ci"]}}}}'
-
       - name: Connect to Tailscale
         uses: tailscale/github-action@v4
         with:
@@ -29,5 +17,11 @@ jobs:
           tags: tag:ci
 
       - name: Trigger Dokploy Webhook
+        env:
+          WEBHOOK_URL: ${{ secrets.DOKPLOY_WEBHOOK_URL }}
+          GITHUB_REF: ${{ github.ref }}
         run: |
-          curl -f -X POST "${{ secrets.DOKPLOY_WEBHOOK_URL }}"
+          curl -f -X POST "$WEBHOOK_URL" \
+            -H "Content-Type: application/json" \
+            -H "X-GitHub-Event: push" \
+            -d "{\"ref\": \"$GITHUB_REF\"}"
