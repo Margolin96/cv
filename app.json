@@ -1,0 +1,15 @@
+{
+  "healthchecks": {
+    "web": [
+      {
+        "name": "CV PDF",
+        "type": "startup",
+        "path": "/cv.pdf",
+        "port": 80,
+        "attempts": 5,
+        "wait": 3,
+        "timeout": 5
+      }
+    ]
+  }
+}

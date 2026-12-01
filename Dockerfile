@@ -13,6 +13,7 @@ RUN apk add --no-cache nginx curl tar xz \
 
 WORKDIR /app
 
+COPY app.json ./app.json
 COPY cv/ ./cv/
 COPY fonts/ ./fonts/
 COPY nginx.conf /etc/nginx/http.d/default.conf
@@ -21,7 +22,7 @@ RUN typst compile \
       --font-path fonts \
       cv/main.typ \
       /usr/share/nginx/html/cv.pdf \
-    && rm -rf /app
+    && rm -rf /app/cv /app/fonts
 
 EXPOSE 80
 

@@ -1,14 +1,30 @@
-name: Trigger Dokploy Deploy
+name: Deploy CV
 
 on:
   push:
-    branches:
-      - main
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-cv
+  cancel-in-progress: false
 
 jobs:
   deploy:
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Build and test PDF
+        run: |
+          docker build -t cv-check .
+          docker run --rm --entrypoint sh cv-check -c 'test -s /usr/share/nginx/html/cv.pdf && test "$(head -c 5 /usr/share/nginx/html/cv.pdf)" = "%PDF-"'
+
       - name: Connect to Tailscale
         uses: tailscale/github-action@v4
         with:
@@ -16,12 +32,20 @@ jobs:
           oauth-secret: ${{ secrets.TS_OAUTH_SECRET }}
           tags: tag:ci
 
-      - name: Trigger Dokploy Webhook
+      - name: Deploy checked commit
         env:
-          WEBHOOK_URL: ${{ secrets.DOKPLOY_WEBHOOK_URL }}
-          GITHUB_REF: ${{ github.ref }}
+          DOKKU_SSH_KEY: ${{ secrets.DOKKU_SSH_KEY }}
+          DOKKU_HOST_KEY: ${{ vars.DOKKU_HOST_KEY }}
         run: |
-          curl -f -X POST "$WEBHOOK_URL" \
-            -H "Content-Type: application/json" \
-            -H "X-GitHub-Event: push" \
-            -d "{\"ref\": \"$GITHUB_REF\"}"
+          set -eu
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$DOKKU_SSH_KEY" > ~/.ssh/dokku_key
+          chmod 600 ~/.ssh/dokku_key
+          printf '%s\n' "$DOKKU_HOST_KEY" > ~/.ssh/known_hosts
+          export GIT_SSH_COMMAND='ssh -i ~/.ssh/dokku_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -p 3022'
+          git push --force ssh://dokku@100.92.78.8:3022/cv-pilot "$GITHUB_SHA:refs/heads/master"
+
+      - name: Check public CV
+        run: |
+          curl --fail --silent --show-error --location --retry 5 --retry-delay 3 https://cv.margolin.fun/cv.pdf -o /tmp/cv.pdf
+          test "$(head -c 5 /tmp/cv.pdf)" = '%PDF-'
