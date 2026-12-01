@@ -16,7 +16,7 @@ jobs:
   deploy:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
@@ -28,7 +28,6 @@ jobs:
       - name: Connect to Tailscale
         uses: tailscale/github-action@v4
         with:
-          tailnet: tail3ca79.ts.net
           oauth-secret: ${{ secrets.TS_OAUTH_SECRET }}
           tags: tag:ci
 
@@ -42,7 +41,7 @@ jobs:
           printf '%s\n' "$DOKKU_SSH_KEY" > ~/.ssh/dokku_key
           chmod 600 ~/.ssh/dokku_key
           printf '%s\n' "$DOKKU_HOST_KEY" > ~/.ssh/known_hosts
-          export GIT_SSH_COMMAND='ssh -i ~/.ssh/dokku_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -p 3022'
+          export GIT_SSH_COMMAND='ssh -i ~/.ssh/dokku_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=20 -p 3022'
           git push --force ssh://dokku@100.92.78.8:3022/cv-pilot "$GITHUB_SHA:refs/heads/master"
 
       - name: Check public CV
